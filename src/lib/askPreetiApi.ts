@@ -58,9 +58,16 @@ function resolveApiBase(rawUrl: string): string {
       targetHost === 'localhost' ||
       targetHost === '127.0.0.1' ||
       targetHost === '0.0.0.0' ||
-      targetHost === '::1';
+      targetHost === '::1' ||
+      targetHost === '[::1]';
 
-    if (isLoopback) {
+    const isAiStudioDevHost =
+      targetHost === 'aistudio.google.com' ||
+      targetHost === 'ai.studio' ||
+      (targetHost.endsWith('.run.app') &&
+        (targetHost.startsWith('ais-dev-') || targetHost.startsWith('ais-pre-')));
+
+    if (isLoopback || isAiStudioDevHost) {
       return '';
     }
 

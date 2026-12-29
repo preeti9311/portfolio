@@ -65,8 +65,9 @@ export async function generateAskPreetiReply(
 ): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY?.trim() ?? '';
   if (!apiKey) {
+    console.error('[ask-preeti] GROQ_API_KEY is not configured in server environment.');
     throw new GroqChatError(
-      'The AI assistant is not configured yet. Please set GROQ_API_KEY in Settings > Secrets.',
+      'The AI assistant is not configured yet. Please configure GROQ_API_KEY on the server.',
       503,
       'API_KEY_MISSING'
     );
@@ -108,6 +109,7 @@ export async function generateAskPreetiReply(
         const detail = payload?.error?.message ?? `HTTP ${response.status}`;
 
         if (response.status === 429) {
+          console.error('[ask-preeti] Groq API rate limit reached:', detail);
           throw new GroqChatError(
             'The AI assistant has reached its temporary request limit. Please wait a moment and try again.',
             429,
@@ -116,16 +118,16 @@ export async function generateAskPreetiReply(
         }
 
         if (response.status === 401 || response.status === 403) {
-          console.error('Groq API authorization error:', detail);
+          console.error('[ask-preeti] Groq API authorization error:', response.status, detail);
           throw new GroqChatError(
-            'The AI service could not verify GROQ_API_KEY. Please check Settings > Secrets.',
+            'The AI service could not verify GROQ_API_KEY on the server. Please check your environment configuration.',
             502,
             'API_KEY_INVALID'
           );
         }
 
         if (response.status === 400 || response.status === 404) {
-          console.error('Groq API request/model error:', detail);
+          console.error('[ask-preeti] Groq API request/model error:', response.status, detail);
           throw new GroqChatError(
             'The AI service returned a request error. Please try again in a moment.',
             502,
@@ -138,7 +140,7 @@ export async function generateAskPreetiReply(
           continue;
         }
 
-        console.error('Groq API upstream error:', detail);
+        console.error('[ask-preeti] Groq API upstream error:', response.status, detail);
         throw new GroqChatError(
           'I am having trouble connecting to the AI service right now. Please try again shortly or email Preeti directly.',
           502,
@@ -152,7 +154,7 @@ export async function generateAskPreetiReply(
       const reply = firstChoice?.message?.content?.trim();
       if (!reply) {
         console.error(
-          'Groq API returned empty content. finish_reason:',
+          '[ask-preeti] Groq API returned empty content. finish_reason:',
           firstChoice?.finish_reason ?? 'unknown'
         );
         throw new GroqChatError(
@@ -176,6 +178,7 @@ export async function generateAskPreetiReply(
           await sleep(300);
           continue;
         }
+        console.error('[ask-preeti] Groq API request timed out.');
         throw new GroqChatError(
           'The AI assistant took too long to respond. Please try again.',
           504,
@@ -188,7 +191,7 @@ export async function generateAskPreetiReply(
         continue;
       }
 
-      console.error('Groq API call failed:', rawMessage);
+      console.error('[ask-preeti] Groq API call failed:', rawMessage);
       throw new GroqChatError(
         'I am having trouble connecting to the AI service right now. Please try again shortly or email Preeti directly.',
         502,
